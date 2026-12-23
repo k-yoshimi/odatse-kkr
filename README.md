@@ -173,14 +173,15 @@ retry_config = RetryConfig(ewidth_list=[2.0, 2.5, 3.0, 3.5])
 retry_config = RetryConfig.from_config(config)
 
 try:
-    attempts = run_with_retry(
+    attempts, final_ewidth = run_with_retry(
         ["specx", "<", "{input}", ">", "{output}"],
         input_path=input_path,
         output_path=output_path,
         work_dir=work_dir,
         retry_config=retry_config,
     )
-    print(f"Converged after {attempts} attempt(s)")
+    # final_ewidth is None if the first attempt converged with the template ewidth
+    print(f"Converged after {attempts} attempt(s) with ewidth={final_ewidth}")
 except ConvergenceError as e:
     print(f"Failed to converge: {e}")
 ```

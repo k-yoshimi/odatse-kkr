@@ -187,7 +187,9 @@ def run_with_retry(
     ConvergenceError
         If calculation fails to converge after all retry attempts.
     NaNError
-        If calculation produces NaN even after retrying with init mode.
+        If calculation produces NaN even after retrying with init mode, or on
+        any attempt when NaN retry is disabled (retry_on_nan is False or no
+        retry_config is given).
 
     Examples
     --------
@@ -387,6 +389,12 @@ def run_with_retry(
                     return result
                 # Continue with next ewidth if result < 0
                 continue
+            else:
+                raise NaNError(
+                    f"Calculation produced NaN values during retry {attempt}. "
+                    f"Enable retry_on_nan to automatically restart with init mode. "
+                    f"Output: {output_path}"
+                )
 
         if check_convergence(output_path):
             # Success after retry - return the ewidth that worked

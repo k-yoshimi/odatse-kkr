@@ -245,7 +245,7 @@ class TestRunWithRetry:
         output_path.touch()
 
         retry_config = RetryConfig(ewidth_list=[2.0, 2.5, 3.0])
-        attempts = run_with_retry(
+        attempts, final_ewidth = run_with_retry(
             ["specx"],
             input_path=input_path,
             output_path=output_path,
@@ -254,6 +254,7 @@ class TestRunWithRetry:
         )
 
         assert attempts == 1
+        assert final_ewidth is None  # template ewidth was used
         assert mock_run_command.call_count == 1
 
     @patch("odatse_kkr.retry.run_command_template")
@@ -296,7 +297,7 @@ class TestRunWithRetry:
         output_path.touch()
 
         retry_config = RetryConfig(ewidth_list=[2.0, 2.5, 3.0])
-        attempts = run_with_retry(
+        attempts, final_ewidth = run_with_retry(
             ["specx"],
             input_path=input_path,
             output_path=output_path,
@@ -305,6 +306,7 @@ class TestRunWithRetry:
         )
 
         assert attempts == 2
+        assert final_ewidth == 2.5
         assert mock_run_command.call_count == 2
 
     @patch("odatse_kkr.retry.run_command_template")
@@ -479,7 +481,7 @@ class TestRunWithRetryNaN:
 
         retry_config = RetryConfig(ewidth_list=[2.0, 2.5], retry_on_nan=True)
 
-        attempts = run_with_retry(
+        attempts, final_ewidth = run_with_retry(
             ["specx"],
             input_path=input_path,
             output_path=output_path,
@@ -488,6 +490,7 @@ class TestRunWithRetryNaN:
         )
 
         assert attempts == 2
+        assert final_ewidth == 2.0
         assert not pot_path.exists()  # pot.dat should be deleted
 
     @patch("odatse_kkr.retry.run_command_template")
@@ -531,7 +534,7 @@ class TestRunWithRetryNaN:
 
         retry_config = RetryConfig(ewidth_list=[2.0, 2.5, 3.0], retry_on_nan=True)
 
-        attempts = run_with_retry(
+        attempts, final_ewidth = run_with_retry(
             ["specx"],
             input_path=input_path,
             output_path=output_path,
@@ -541,6 +544,7 @@ class TestRunWithRetryNaN:
 
         # First attempt + init retry with ewidth=2.0 (NaN) + init retry with ewidth=2.5 (OK)
         assert attempts == 3
+        assert final_ewidth == 2.5
 
     @patch("odatse_kkr.retry.run_command_template")
     @patch("odatse_kkr.retry.check_nan_in_output")
@@ -568,6 +572,58 @@ class TestRunWithRetryNaN:
                 work_dir=tmp_path,
                 retry_config=retry_config,
             )
+
+    @patch("odatse_kkr.retry.run_command_template")
+    @patch("odatse_kkr.retry.check_nan_in_output")
+    @patch("odatse_kkr.retry.check_convergence")
+    @patch("odatse_kkr.retry.load_input_file")
+    @patch("odatse_kkr.retry.write_input_file")
+    def test_nan_on_retry_raises_without_retry_enabled(
+        self,
+        mock_write,
+        mock_load,
+        mock_check_convergence,
+        mock_check_nan,
+        mock_run_command,
+        tmp_path,
+    ):
+        """Test that NaN on a retry raises NaNError when retry_on_nan is disabled."""
+        # First run: no NaN but not converged, second run (retry): NaN
+        mock_check_nan.side_effect = [True, False]
+        mock_check_convergence.side_effect = [False, True]
+        mock_load.return_value = {
+            "header": [],
+            "ntyp": 0,
+            "atom_type_definitions": [],
+            "atomic_header": [],
+            "atomic_positions": [],
+            "footer": [],
+            "kkr_parameters": {
+                "lattice": {},
+                "calculation": {"ewidth": 2.0, "record": "init"},
+                "output": {},
+                "go": {},
+                "line_indices": {},
+            },
+        }
+
+        input_path = tmp_path / "test.in"
+        output_path = tmp_path / "test.out"
+        input_path.touch()
+        output_path.touch()
+
+        retry_config = RetryConfig(ewidth_list=[2.0, 2.5, 3.0], retry_on_nan=False)
+
+        with pytest.raises(NaNError, match="Enable retry_on_nan"):
+            run_with_retry(
+                ["specx"],
+                input_path=input_path,
+                output_path=output_path,
+                work_dir=tmp_path,
+                retry_config=retry_config,
+            )
+
+        assert mock_run_command.call_count == 2
 
     @patch("odatse_kkr.retry.run_command_template")
     @patch("odatse_kkr.retry.check_nan_in_output")
