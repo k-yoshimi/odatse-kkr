@@ -11,7 +11,8 @@ permissions:
 jobs:
   pytest:
     name: Run tests with Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    # Python 3.9 is not available on newer Ubuntu images
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
