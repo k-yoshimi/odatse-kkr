@@ -64,7 +64,7 @@ def on_retry(attempt: int, new_ewidth: float) -> None:
     logger.info(f"Retry {attempt}: ewidth={new_ewidth}, record=2nd")
 
 try:
-    attempts = run_with_retry(
+    attempts, final_ewidth = run_with_retry(
         self.command_template,
         work_dir=calc_dir,
         input_path=input_path,
@@ -75,7 +75,9 @@ try:
         on_retry=on_retry,
     )
     if attempts > 1:
-        logger.info(f"Converged after {attempts} attempt(s)")
+        logger.info(
+            f"Converged after {attempts} attempt(s) with ewidth={final_ewidth}"
+        )
 except ConvergenceError as e:
     logger.error(f"Convergence failed: {e}")
     raise
